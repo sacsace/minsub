@@ -59,6 +59,8 @@ form {
   background: var(--panel);
 }
 #login { max-width: 420px; }
+.sign-in-page .hero, .sign-in-page #notice { text-align: center; }
+.sign-in-page #login { margin-inline: auto; }
 .actions { margin-top: 14px; }
 .timeline { margin: 30px 0 60px 8px; border-left: 2px solid var(--line); padding-left: clamp(16px, 4vw, 36px); }
 .year { position: relative; color: var(--accent); font-size: 2rem; font-weight: 650; margin-top: 26px; }

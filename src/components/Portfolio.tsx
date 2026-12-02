@@ -71,8 +71,8 @@ function readAttachment(file: File, allowedTypes: string[] = images) {
   });
 }
 
-export default function Portfolio({ admin }: { admin: boolean }) {
-  const [language, setLanguage] = useState<Language>("ko");
+export default function Portfolio({ admin, initialLanguage }: { admin: boolean; initialLanguage: Language }) {
+  const [language, setLanguage] = useState<Language>(initialLanguage);
   const [session, setSession] = useState<Session | null>();
   const [message, setMessage] = useState<Label | "unavailable">();
   const [editing, setEditing] = useState<Entry | "new" | null>(null);
@@ -123,9 +123,11 @@ export default function Portfolio({ admin }: { admin: boolean }) {
   }, [canEdit, record]);
 
   useEffect(() => {
-    const saved = localStorage.getItem("ms-language") === "en" ? "en" : "ko";
-    setLanguage(saved);
-    document.documentElement.lang = saved;
+    const saved = localStorage.getItem("ms-language");
+    if (saved === "ko" || saved === "en") {
+      setLanguage(saved);
+      document.documentElement.lang = saved;
+    }
     let active = true;
     request<Session>(admin ? "timeline" : "timeline?viewer=1").then(value => {
       if (active) setSession(value);
@@ -151,6 +153,7 @@ export default function Portfolio({ admin }: { admin: boolean }) {
     const next = language === "ko" ? "en" : "ko";
     setLanguage(next);
     localStorage.setItem("ms-language", next);
+    document.cookie = "ms-language=" + next + "; Path=/; Max-Age=31536000; SameSite=Lax";
     document.documentElement.lang = next;
   }
 
@@ -364,7 +367,7 @@ export default function Portfolio({ admin }: { admin: boolean }) {
         {session && <button type="button" onClick={signOut} disabled={pending}>{t.logout}</button>}
       </nav>
     </header>
-    <main>
+    <main className={canView ? undefined : "sign-in-page"}>
       <section className="hero" aria-labelledby="name"><h1 id="name">{t.name}</h1><p className="intro" id="intro">{t.intro}</p>
         {canView && birthDate && <p className="profile-birth">{ko ? "생년월일" : "Date of birth"} <time dateTime={birthDate}>{birthDate}</time></p>}
       </section>

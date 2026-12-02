@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requestLanguage } from "@/lib/locale";
 import "@fontsource/archivo/latin-700.css";
 import "@fontsource/source-sans-3/latin-400.css";
 import "@fontsource/source-sans-3/latin-600.css";
@@ -10,6 +11,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="ko" suppressHydrationWarning><body>{children}</body></html>;
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return <html lang={await requestLanguage()} suppressHydrationWarning><body>{children}</body></html>;
 }

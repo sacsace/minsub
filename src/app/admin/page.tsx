@@ -1,5 +1,6 @@
 import Portfolio from "@/components/Portfolio";
+import { requestLanguage } from "@/lib/locale";
 
-export default function Admin() {
-  return <Portfolio admin />;
+export default async function Admin() {
+  return <Portfolio admin initialLanguage={await requestLanguage()} />;
 }
