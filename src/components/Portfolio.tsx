@@ -78,6 +78,7 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
   const [editing, setEditing] = useState<Entry | "new" | null>(null);
   const [pending, setPending] = useState(false);
   const [location, setLocation] = useState<{ link: string; address?: string } | null>(null);
+  const passwordDialog = useRef<HTMLDialogElement>(null);
   const editorDialog = useRef<HTMLDialogElement>(null);
   const mapDialog = useRef<HTMLDialogElement>(null);
   const photoDialog = useRef<HTMLDialogElement>(null);
@@ -225,9 +226,19 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
   }
 
   async function saveEntry(payload: object) {
-    await request("entries", payload);
+    const change = await request<{ entry: Entry } | { deletedId: string }>("entries", payload);
+    setSession(current => {
+      if (!current) return current;
+      if ("deletedId" in change) {
+        return { ...current, entries: current.entries.filter(entry => entry.id !== change.deletedId) };
+      }
+      const saved = change.entry;
+      const entries = current.entries.some(entry => entry.id === saved.id)
+        ? current.entries.map(entry => entry.id === saved.id ? saved : entry)
+        : [saved, ...current.entries];
+      return { ...current, entries };
+    });
     setEditing(null);
-    setSession(await request<Session>("timeline"));
   }
 
   async function submitEntry(event: FormEvent<HTMLFormElement>) {
@@ -365,7 +376,22 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
       <Link href="/">Minsub Journey</Link>
       <nav aria-label={language === "ko" ? "주 메뉴" : "Main navigation"}>
         <Link href={admin ? "/" : "/admin"}>{admin ? t.viewer : t.admin}</Link>
-        <button type="button" onClick={toggleLanguage}>{language === "ko" ? "English" : "한국어"}</button>
+        {canEdit && <button type="button" aria-haspopup="dialog" onClick={() => passwordDialog.current?.showModal()}>
+          {ko ? "열람 비밀번호 변경" : "Change viewer password"}
+        </button>}
+        <button
+          type="button"
+          className="language-toggle"
+          onClick={toggleLanguage}
+          aria-label={language === "ko" ? "영어로 전환" : "Switch to Korean"}
+          title={language === "ko" ? "영어로 전환" : "Switch to Korean"}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <ellipse cx="12" cy="12" rx="4" ry="9" />
+            <path d="M3 12h18" />
+          </svg>
+        </button>
         {session && <button type="button" onClick={signOut} disabled={pending}>{t.logout}</button>}
       </nav>
     </header>
@@ -400,20 +426,6 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
       </form>}
       <p id="notice" role="status">{message === "unavailable" ? (language === "ko" ? "서버 비밀번호 설정을 확인해 주세요." : "Check the server password configuration.") : message ? t[message] : ""}</p>
       {canEdit && <section>
-        <form className="viewer-password" onSubmit={saveViewerPassword}>
-          <h2>{ko ? "열람 비밀번호 설정" : "Set viewer password"}</h2>
-          <label>{ko ? "새 열람 비밀번호" : "New viewer password"}
-            <input name="viewerPassword" type="password" autoComplete="new-password" minLength={12} maxLength={256} required />
-          </label>
-          <label>{ko ? "새 비밀번호 확인" : "Confirm new password"}
-            <input name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={256} required />
-          </label>
-          <p>{ko ? "12자 이상 입력하세요. 저장하면 기존 열람 로그인은 종료됩니다." : "Use at least 12 characters. Saving signs out current viewers."}</p>
-          <button className="primary" disabled={savingPassword}>{t.save}</button>
-          {passwordMessage && <p role="status">{passwordMessage === "saved" ?
-            (ko ? "열람 비밀번호를 저장했습니다." : "Viewer password saved.") : passwordMessage === "invalid" ?
-              (ko ? "비밀번호가 서로 일치하고 관리자 비밀번호와 다른지 확인하세요." : "Enter matching passwords that differ from the administrator password.") : t.error}</p>}
-        </form>
         <button type="button" className="primary" onClick={() => setEditing("new")} disabled={pending}>{t.add}</button>
         {editing === "new" && editorForm}
       </section>}
@@ -509,6 +521,34 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
           </div>;
         })}
       </section>}
+      {canEdit && <dialog className="map-dialog viewer-password-dialog" ref={passwordDialog}
+        aria-labelledby="viewer-password-title"
+        onCancel={event => { if (savingPassword) event.preventDefault(); }}
+        onClose={event => {
+          event.currentTarget.querySelector("form")?.reset();
+          setPasswordMessage(undefined);
+        }}
+      >
+        <form className="viewer-password" onSubmit={saveViewerPassword}>
+          <h2 id="viewer-password-title">{ko ? "열람 비밀번호 설정" : "Change viewer password"}</h2>
+          <label>{ko ? "새 열람 비밀번호" : "New viewer password"}
+            <input name="viewerPassword" type="password" autoComplete="new-password" minLength={12} maxLength={256} required />
+          </label>
+          <label>{ko ? "새 비밀번호 확인" : "Confirm new password"}
+            <input name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={256} required />
+          </label>
+          <p>{ko ? "12자 이상 입력하세요. 저장하면 기존 열람 로그인은 종료됩니다." : "Use at least 12 characters. Saving signs out current viewers."}</p>
+          <div className="actions">
+            <button className="primary" disabled={savingPassword}>{t.save}</button>
+            <button type="button" disabled={savingPassword} onClick={() => passwordDialog.current?.close()}>
+              {passwordMessage === "saved" ? (ko ? "닫기" : "Close") : t.cancel}
+            </button>
+          </div>
+          {passwordMessage && <p role="status">{passwordMessage === "saved" ?
+            (ko ? "열람 비밀번호를 저장했습니다." : "Viewer password saved.") : passwordMessage === "invalid" ?
+              (ko ? "비밀번호가 서로 일치하고 관리자 비밀번호와 다른지 확인하세요." : "Enter matching passwords that differ from the administrator password.") : t.error}</p>}
+        </form>
+      </dialog>}
       <dialog className="map-dialog edit-dialog" ref={editorDialog} aria-labelledby="entry-editor-title"
         onCancel={event => {
           event.preventDefault();

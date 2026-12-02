@@ -74,7 +74,10 @@ export async function POST(request: NextRequest) {
   if (parsed.status !== 200) return result(parsed.status);
   const input = parsed.payload;
   if (needsAdmin && currentRole(token) !== "root") return result(403);
-  if (path === "/api/entries") return result(updateEntry(input));
+  if (path === "/api/entries") {
+    const { status, ...body } = updateEntry(input);
+    return result(status, body);
+  }
   if (path === "/api/viewer-password") {
     return result(typeof input.password === "string" && setViewerPassword(input.password) ? 200 : 400);
   }

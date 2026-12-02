@@ -28,6 +28,14 @@ header {
 }
 nav, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 nav { justify-content: flex-end; }
+nav .language-toggle {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  color: var(--accent);
+}
 a { color: var(--accent); text-underline-offset: 4px; }
 header > a { text-decoration: none; font-weight: 750; white-space: nowrap; }
 .hero { padding-block: clamp(44px, 9vw, 100px) 32px; border-bottom: 1px solid var(--line); margin-bottom: 28px; }
@@ -102,6 +110,8 @@ time { display: block; color: var(--accent); margin-bottom: 4px; font-variant-nu
 .clients li { border: 1px solid var(--line); padding: 2px 10px; border-radius: 15px; font-size: .9rem; color: var(--muted); }
 .lock-message { margin: 12px 0 0; }
 .lock-message time { display: inline; }
+.viewer-password-dialog { width: min(calc(100% - 32px), 480px); }
+.viewer-password-dialog .viewer-password { margin: 0; border: 0; max-width: none; }
 .viewer-password p[role="status"] { margin: 12px 0 0; }
 .check-field { display: flex; align-items: center; gap: 8px; }
 :disabled { opacity: .55; cursor: default; }

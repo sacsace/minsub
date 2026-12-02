@@ -248,21 +248,21 @@ function cleanEntry(input: Record<string, unknown>) {
 export function updateEntry(input: Record<string, unknown>) {
   const id = input.id;
   const remove = input.delete === true;
-  if ((id !== undefined && (typeof id !== "string" || !id)) || (remove && !id)) return 400;
+  if ((id !== undefined && (typeof id !== "string" || !id)) || (remove && !id)) return { status: 400 } as const;
   let item;
   try {
     if (!remove) item = cleanEntry(input);
   } catch {
-    return 400;
+    return { status: 400 } as const;
   }
   const records = getEntries();
   const index = records.findIndex(entry => entry.id === id);
-  if (id && index === -1) return 404;
+  if (id && index === -1) return { status: 404 } as const;
   if (item) {
     item.id = typeof id === "string" ? id : randomBytes(16).toString("hex");
     const previous = index === -1 ? [] : records[index].gallery ?? [];
     const gallery = [...new Map([...previous, ...(item.gallery ?? [])].map(photo => [photo.src, photo])).values()];
-    if (gallery.length > maxGalleryPhotos) return 400;
+    if (gallery.length > maxGalleryPhotos) return { status: 400 } as const;
     item.gallery = gallery;
     if (index === -1) records.unshift(item);
     else records[index] = { ...item, client_logos: records[index].client_logos };
@@ -270,5 +270,7 @@ export function updateEntry(input: Record<string, unknown>) {
     records.splice(index, 1);
   }
   writeEncryptedEntries(records);
-  return 200;
+  return item
+    ? { status: 200, entry: records[index === -1 ? 0 : index] } as const
+    : { status: 200, deletedId: id as string } as const;
 }
