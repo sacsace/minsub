@@ -59,6 +59,12 @@ form {
   background: var(--panel);
 }
 #login { max-width: 420px; }
+.password-field { margin-bottom: 12px; }
+.password-field label { margin-bottom: 4px; }
+.password-input { position: relative; }
+.password-input input { padding-inline-end: 48px; }
+.password-input input::-ms-reveal { display: none; }
+.password-toggle { position: absolute; inset-block: 0; inset-inline-end: 0; display: grid; place-items: center; width: 44px; padding: 0; border: 0; background: transparent; color: var(--accent); }
 .sign-in-page .hero, .sign-in-page #notice { text-align: center; }
 .sign-in-page #login { margin-inline: auto; }
 .actions { margin-top: 14px; }

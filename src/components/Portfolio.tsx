@@ -87,6 +87,7 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
   const activePhoto = photoViewer?.photos[photoViewer.index];
   const canBrowsePhotos = (photoViewer?.photos.length ?? 0) > 1;
   const [lockedUntil, setLockedUntil] = useState(0);
+  const [showPassword, setShowPassword] = useState(false);
   const [passwordMessage, setPasswordMessage] = useState<"saved" | "invalid" | "error">();
   const [savingPassword, setSavingPassword] = useState(false);
   const ko = language === "ko";
@@ -162,6 +163,7 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
     if (pending || (lockedUntil)) return;
     const form = event.currentTarget;
     const password = new FormData(form).get("password");
+    setShowPassword(false);
     setPending(true);
     setMessage(undefined);
     try {
@@ -373,7 +375,23 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
       </section>
       {session !== undefined && !canView && <form id="login" onSubmit={signIn}>
         <h2>{admin ? t.adminLogin : t.viewerLogin}</h2>
-        <label>{t.password}<input name="password" type="password" autoComplete="current-password" required maxLength={256} disabled={Boolean(lockedUntil)} /></label>
+        <div className="password-field">
+          <label htmlFor="sign-in-password">{t.password}</label>
+          <div className="password-input">
+            <input id="sign-in-password" name="password" type={showPassword ? "text" : "password"}
+              autoComplete="current-password" required maxLength={256} disabled={pending || Boolean(lockedUntil)} />
+            <button type="button" className="password-toggle" aria-controls="sign-in-password"
+              aria-label={showPassword ? (ko ? "비밀번호 숨기기" : "Hide password") : (ko ? "비밀번호 보기" : "Show password")}
+              disabled={pending || Boolean(lockedUntil)} onClick={() => setShowPassword(visible => !visible)}>
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7"
+                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z" />
+                <circle cx="12" cy="12" r="2.5" />
+                {showPassword && <path d="m3 3 18 18" />}
+              </svg>
+            </button>
+          </div>
+        </div>
         <button className="primary" disabled={pending || Boolean(lockedUntil)}>{admin ? t.adminLogin : t.enter}</button>
         {lockedUntil > 0 && <p className="lock-message" role="status">
           {ko ? "로그인이 잠겼습니다. 다시 시도할 수 있는 시간 " : "Sign-in is locked. Try again after "}
