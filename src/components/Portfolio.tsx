@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { labels } from "@/lib/labels";
-import { maxGalleryPhotos, type Entry, type Role } from "@/lib/types";
+import { maxGalleryPhotos, standardUploadBytes, videoUploadBytes, type Entry, type Role } from "@/lib/types";
 
 type Language = keyof typeof labels;
 type Label = keyof typeof labels.ko;
@@ -16,7 +16,13 @@ const editorGroups = [
   { ko: "고객사와 요약 표", en: "Clients and summary tables", fields: ["clients_ko", "clients_en", "facts_ko", "facts_en"] },
 ] as const;
 const images = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-const attachmentTypes = [...images, "application/pdf"];
+const attachmentTypes = [...images, "application/pdf", "video/mp4", "video/webm"];
+const isVideoFile = (file: File) => file.type === "video/mp4" || file.type === "video/webm";
+const fitsUpload = (files: File[]) => {
+  const standardBytes = files.reduce((total, file) => total + (isVideoFile(file) ? 0 : file.size), 0);
+  return standardBytes <= standardUploadBytes && files.reduce((total, file) => total + file.size, 0) <= videoUploadBytes;
+};
+const isVideo = (src: string) => src.startsWith("data:video/");
 
 class ApiError extends Error {
   constructor(readonly status: number, readonly retryAfter: number) {
@@ -49,7 +55,7 @@ function mapPreview(value: string) {
   if (URL.canParse(value)) {
     const url = new URL(mapUrl(value));
     query = url.searchParams.get("query") ?? url.searchParams.get("q");
-    if (!query && url.pathname.startsWith("/maps/place/")) {
+    if (!query && /^\/maps\/(?:place|search)\//.test(url.pathname)) {
       try {
         query = decodeURIComponent(url.pathname.split("/")[3] ?? "").replace(/\+/g, " ");
       } catch {
@@ -58,11 +64,11 @@ function mapPreview(value: string) {
     }
     if (!query) query = url.pathname.match(/@(-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?)/)?.[1] ?? null;
   }
-  return query ? "https://maps.google.com/maps?output=embed&q=" + encodeURIComponent(query) : null;
+  return query ? "https://www.google.com/maps?output=embed&q=" + encodeURIComponent(query) : null;
 }
 
 function readAttachment(file: File, allowedTypes: string[] = images) {
-  if (file.size > 5 * 1024 * 1024 || !allowedTypes.includes(file.type)) throw new Error("Invalid attachment");
+  if (file.size > (isVideoFile(file) ? videoUploadBytes : standardUploadBytes) || !allowedTypes.includes(file.type)) throw new Error("Invalid attachment");
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
@@ -74,8 +80,10 @@ function readAttachment(file: File, allowedTypes: string[] = images) {
 export default function Portfolio({ admin, initialLanguage }: { admin: boolean; initialLanguage: Language }) {
   const [language, setLanguage] = useState<Language>(initialLanguage);
   const [session, setSession] = useState<Session | null>();
-  const [message, setMessage] = useState<Label | "unavailable">();
+  const [message, setMessage] = useState<Label | "unavailable" | "viewerDisabled">();
   const [editing, setEditing] = useState<Entry | "new" | null>(null);
+  const [queuedFiles, setQueuedFiles] = useState<File[]>([]);
+  const [attachmentError, setAttachmentError] = useState("");
   const [pending, setPending] = useState(false);
   const [location, setLocation] = useState<{ link: string; address?: string } | null>(null);
   const passwordDialog = useRef<HTMLDialogElement>(null);
@@ -83,6 +91,8 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
   const mapDialog = useRef<HTMLDialogElement>(null);
   const photoDialog = useRef<HTMLDialogElement>(null);
   const pdfDialog = useRef<HTMLDialogElement>(null);
+  const videoDialog = useRef<HTMLDialogElement>(null);
+  const [video, setVideo] = useState<Photo | null>(null);
   const [pdf, setPdf] = useState<{ url: string; caption: string } | null>(null);
   const [photoViewer, setPhotoViewer] = useState<{ photos: Photo[]; index: number } | null>(null);
   const activePhoto = photoViewer?.photos[photoViewer.index];
@@ -96,6 +106,13 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
   const canEdit = admin && session?.role === "root";
   const canView = Boolean(session && (!admin || canEdit));
   const record = editing && editing !== "new" ? editing : null;
+
+  function openEditor(entry: Entry | "new") {
+    setMessage(undefined);
+    setAttachmentError("");
+    setQueuedFiles([]);
+    setEditing(entry);
+  }
 
   useEffect(() => {
     if (pdf) return () => URL.revokeObjectURL(pdf.url);
@@ -177,7 +194,7 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
       if (error instanceof ApiError && error.retryAfter) {
         setLockedUntil(Date.now() + error.retryAfter * 1000);
       } else {
-        setMessage(status === 429 ? "limit" : status === 401 ? "invalid" : status === 503 ? "unavailable" : "error");
+        setMessage(status === 429 ? "limit" : status === 401 ? "invalid" : status === 503 ? "unavailable" : !admin && status === 403 ? "viewerDisabled" : "error");
       }
     } finally {
       setPending(false);
@@ -193,6 +210,7 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
       mapDialog.current?.close();
       photoDialog.current?.close();
       pdfDialog.current?.close();
+      videoDialog.current?.close();
       setSession(null);
       setMessage(undefined);
     } catch {
@@ -260,17 +278,23 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
     setMessage(undefined);
     try {
       const image = data.get("image");
-      const photo = image instanceof File && image.size ? await readAttachment(image) : data.has("remove") ? "" : record?.photo ?? "";
-      const galleryFiles = data.getAll("gallery").filter((file): file is File => file instanceof File && file.size > 0);
-      if (galleryFiles.length > maxGalleryPhotos || galleryFiles.reduce((total, file) => total + file.size, 0) > 5 * 1024 * 1024) {
+      const photo = image instanceof File && image.size ? await readAttachment(image) : data.has("remove") ? "" : undefined;
+      const galleryFiles = queuedFiles;
+      if (galleryFiles.length > maxGalleryPhotos || !fitsUpload(image instanceof File ? [...galleryFiles, image] : galleryFiles)) {
         throw new Error("Gallery upload is too large");
       }
       const gallery_additions = await Promise.all(galleryFiles.map(async file => {
         const caption = file.name.replace(/\.[^.]+$/, "").slice(0, 160);
         return { src: await readAttachment(file, attachmentTypes), caption_ko: caption, caption_en: caption };
       }));
+      const gallery_removals = await Promise.all(data.getAll("gallery_remove").map(async value => {
+        const attachment = record?.gallery?.[Number(value)];
+        if (!attachment) throw new Error("Invalid attachment selection");
+        const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(attachment.src));
+        return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+      }));
       await saveEntry({
-        gallery_additions,
+        gallery_additions, gallery_removals,
         ...Object.fromEntries(fields.map(key => [key, data.get(key)])),
         date: month ? year + "-" + month : year, id: record?.id, photo,
         revenue_inr: data.get("revenue_inr"), revenue_minimum: data.has("revenue_minimum"), ongoing: data.has("ongoing"),
@@ -359,14 +383,49 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
       </fieldset>
       <fieldset className="editor-section">
         <legend>{ko ? "사진 및 첨부" : "Photos and attachments"}</legend>
-      <label>{t.photo}<input type="file" name="image" accept={images.join(",")} /></label>
-      <label>{ko ? "추가 첨부 (이미지·PDF)" : "Additional attachments (images and PDFs)"}
-        <input type="file" name="gallery" accept={attachmentTypes.join(",")} multiple />
-        <small>{ko ? "한 번에 합계 5 MB까지 추가할 수 있습니다." : "Add up to 5 MB total per upload."}</small>
-      </label>
-      {record?.photo && <label>{t.removePhoto}<input type="checkbox" name="remove" /></label>}
+        {(record?.photo || Boolean(record?.gallery?.length)) && <div className="editor-attachments">
+          <p>{ko ? "삭제할 사진이나 첨부 파일을 선택하세요." : "Select photos or attachments to remove."}</p>
+          <div className="editor-attachment-grid">
+            {record?.photo && <label className="editor-attachment">
+              <img src={record.photo} alt="" />
+              <span><input type="checkbox" name="remove" disabled={pending} />{ko ? "대표 사진" : "Cover photo"}</span>
+            </label>}
+            {record?.gallery?.map((attachment, index) => <label className="editor-attachment" key={index}>
+              {attachment.src.startsWith("data:application/pdf;") ? <strong>PDF</strong> : isVideo(attachment.src) ? <strong>{ko ? "동영상" : "Video"}</strong> : <img src={attachment.src} alt="" loading="lazy" />}
+              <span><input type="checkbox" name="gallery_remove" value={index} disabled={pending} />{(ko ? attachment.caption_ko : attachment.caption_en) || (ko ? "첨부 파일" : "Attachment")}</span>
+            </label>)}
+          </div>
+        </div>}
+        <label>{t.photo}<input type="file" name="image" accept={images.join(",")} disabled={pending} /></label>
+        <label>{ko ? "추가 첨부 (이미지·PDF·동영상)" : "Additional attachments (images, PDFs and videos)"}
+          <input type="file" accept={attachmentTypes.join(",")} multiple disabled={pending} onChange={event => {
+            const selected = Array.from(event.currentTarget.files ?? []);
+            event.currentTarget.value = "";
+            const combined = [...queuedFiles];
+            for (const file of selected) {
+              if (!combined.some(previous => previous.name === file.name && previous.size === file.size && previous.lastModified === file.lastModified)) combined.push(file);
+            }
+            if (combined.length > maxGalleryPhotos || !fitsUpload(combined)) {
+              setAttachmentError(ko ? "동영상 포함 총 10 MB, 사진·PDF 합계 5 MB까지 저장할 수 있습니다." : "Up to 10 MB total with videos, including up to 5 MB of photos and PDFs.");
+              return;
+            }
+            setAttachmentError("");
+            setQueuedFiles(combined);
+          }} />
+          <small>{ko ? "동영상은 최대 10 MB입니다. 한 번에 동영상 포함 총 10 MB, 사진·PDF 합계 5 MB까지 올릴 수 있습니다." : "Videos can be up to 10 MB. Each save allows 10 MB total, including up to 5 MB of photos and PDFs."}</small>
+        </label>
+        {attachmentError && <p role="alert">{attachmentError}</p>}
+        {queuedFiles.length > 0 && <ul className="editor-upload-queue">
+          {queuedFiles.map((file, index) => <li key={index}>
+            <span>{file.name}</span>
+            <button type="button" disabled={pending} onClick={() => {
+              setQueuedFiles(files => files.filter((_, position) => position !== index));
+              setAttachmentError("");
+            }} aria-label={(ko ? "첨부 선택 취소 " : "Remove pending file ") + file.name}>{ko ? "제외" : "Remove"}</button>
+          </li>)}
+        </ul>}
       </fieldset>
-      {record && message === "error" && <p role="alert">{t.error}</p>}
+      {message === "error" && <p role="alert">{t.error}</p>}
       <div className="actions"><button className="primary" disabled={pending}>{t.save}</button><button type="button" onClick={() => setEditing(null)} disabled={pending}>{t.cancel}</button></div>
     </form>
   );
@@ -424,9 +483,9 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
           <time dateTime={new Date(lockedUntil).toISOString()}>{new Date(lockedUntil).toLocaleString(ko ? "ko-KR" : "en-IN")}</time>
         </p>}
       </form>}
-      <p id="notice" role="status">{message === "unavailable" ? (language === "ko" ? "서버 비밀번호 설정을 확인해 주세요." : "Check the server password configuration.") : message ? t[message] : ""}</p>
+      <p id="notice" role="status">{message === "unavailable" ? (language === "ko" ? "서버 비밀번호 설정을 확인해 주세요." : "Check the server password configuration.") : message === "viewerDisabled" ? (ko ? "관리자가 새 열람 비밀번호를 등록할 때까지 열람할 수 없습니다." : "Viewing is closed until an administrator registers a new password.") : message ? t[message] : ""}</p>
       {canEdit && <section>
-        <button type="button" className="primary" onClick={() => setEditing("new")} disabled={pending}>{t.add}</button>
+        <button type="button" className="primary" onClick={() => openEditor("new")} disabled={pending}>{t.add}</button>
         {editing === "new" && editorForm}
       </section>}
       {canView && <section className="timeline" aria-labelledby="intro">
@@ -455,7 +514,7 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
             ...(entry.photo ? [{ src: entry.photo, caption: ko ? "대표 사진" : "Featured photo" }] : []),
             ...(entry.gallery ?? []).map(photo => ({ src: photo.src, caption: ko ? photo.caption_ko : photo.caption_en })),
           ];
-          const galleryImages = photos.filter(photo => !photo.src.startsWith("data:application/pdf;base64,"));
+          const galleryImages = photos.filter(photo => !isVideo(photo.src) && !photo.src.startsWith("data:application/pdf;base64,"));
           const hasLocation = Boolean(entry.location || entry.location_address);
           const websites = [...new Set([entry.url, ...(entry.website_links?.split(/\r?\n/) ?? [])]
             .map(link => link.trim()).filter(Boolean))];
@@ -491,6 +550,13 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
                     aria-label={photo.caption ? (ko ? "PDF 미리보기: " : "Preview PDF: ") + photo.caption : (ko ? "PDF 미리보기" : "Preview PDF")}>
                     <span className="document-thumb-art" aria-hidden="true">PDF</span>
                     <span>{photo.caption || (ko ? "PDF 미리보기" : "Preview PDF")}</span>
+                  </button> : isVideo(photo.src) ? <button className="media-thumb document-thumb" key={index} type="button"
+                    onClick={() => {
+                      setVideo(photo);
+                      videoDialog.current?.showModal();
+                    }}>
+                    <span className="document-thumb-art" aria-hidden="true">▶</span>
+                    <span>{photo.caption || (ko ? "동영상 재생" : "Play video")}</span>
                   </button> : <button className="media-thumb" key={index} type="button"
                   aria-label={(ko ? "사진 크게 보기: " : "Enlarge photo: ") + photo.caption}
                   onClick={() => {
@@ -513,7 +579,7 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
                   {websites.length === 1 ? (ko ? "웹사이트 방문" : "Visit website") : new URL(link).hostname}
                 </a>)}
                 {canEdit && <>
-                  <button type="button" onClick={() => { setMessage(undefined); setEditing(entry); }} disabled={pending}>{t.edit}</button>
+                  <button type="button" onClick={() => openEditor(entry)} disabled={pending}>{t.edit}</button>
                   <button type="button" onClick={() => void deleteEntry(entry.id)} disabled={pending}>{t.remove}</button>
                 </>}
               </div>}
@@ -537,7 +603,7 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
           <label>{ko ? "새 비밀번호 확인" : "Confirm new password"}
             <input name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={256} required />
           </label>
-          <p>{ko ? "12자 이상 입력하세요. 저장하면 기존 열람 로그인은 종료됩니다." : "Use at least 12 characters. Saving signs out current viewers."}</p>
+          <p>{ko ? "12자 이상 입력하세요. 저장하면 기존 열람 세션이 종료되며, 30일 후 비밀번호가 만료됩니다. 관리자가 새 열람 비밀번호를 등록할 때까지 열람할 수 없습니다." : "Use at least 12 characters. Saving signs out current viewers. The password expires after 30 days. Viewing stays closed until an administrator registers a new password."}</p>
           <div className="actions">
             <button className="primary" disabled={savingPassword}>{t.save}</button>
             <button type="button" disabled={savingPassword} onClick={() => passwordDialog.current?.close()}>
@@ -591,6 +657,17 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
               <a className="website-button" href={pdf.url} download={pdf.caption + ".pdf"}>{ko ? "다운로드" : "Download"}</a>
             </div>
           </>}
+        </div>
+      </dialog>
+      <dialog className="map-dialog video-dialog" ref={videoDialog} aria-labelledby="video-title"
+        onClose={() => setVideo(null)}
+        onClick={event => { if (event.target === event.currentTarget) videoDialog.current?.close(); }}>
+        <div className="map-dialog-panel">
+          <div className="map-dialog-header">
+            <h2 id="video-title">{video?.caption || (ko ? "동영상" : "Video")}</h2>
+            <button type="button" onClick={() => videoDialog.current?.close()}>{ko ? "닫기" : "Close"}</button>
+          </div>
+          {video && <video src={video.src} controls playsInline preload="metadata" />}
         </div>
       </dialog>
       <dialog className="map-dialog" ref={mapDialog} aria-labelledby="map-title" onClose={() => setLocation(null)}

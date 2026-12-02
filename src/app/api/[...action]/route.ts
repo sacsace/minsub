@@ -4,7 +4,8 @@ import { currentRole, getEntries, initialize, login, logout, rail, secureCookies
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-const limit = 8 * 1024 * 1024;
+// Base64 expands a 10 MiB video to roughly 13.34 MiB before JSON metadata.
+const limit = 14 * 1024 * 1024;
 const headers = { "Cache-Control": "no-store" };
 const result = (status: number, body: object = {}) => NextResponse.json(body, { status, headers });
 

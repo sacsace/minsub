@@ -169,3 +169,15 @@ article .clients li img { display: block; width: 43px; height: 25px; object-fit:
 .document-thumb { display: inline-block; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); text-decoration: none; }
 .document-thumb:hover { border-color: var(--accent); }
 .document-thumb-art { display: grid; place-items: center; height: 76px; background: #edf5f0; color: var(--accent); font-weight: 750; }
+
+.editor-attachment-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.editor-attachment { margin: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; }
+.editor-attachment:has(input:checked) { border-color: #9b3d45; background: #fff0f0; }
+.editor-attachment img, .editor-attachment strong { width: 100%; height: 64px; object-fit: cover; }
+.editor-attachment strong { display: grid; place-items: center; background: var(--page); color: var(--accent); }
+.editor-attachment span { display: flex; align-items: flex-start; gap: 5px; padding: 5px; font-size: .8rem; overflow-wrap: anywhere; }
+.editor-attachment input { flex: none; }
+.editor-upload-queue { display: grid; gap: 6px; padding: 0; margin: 0; list-style: none; }
+.editor-upload-queue li { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+
+.video-dialog video { display: block; width: 100%; max-height: 70dvh; background: #000; }

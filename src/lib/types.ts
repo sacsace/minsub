@@ -1,3 +1,5 @@
+export const standardUploadBytes = 5 * 1024 * 1024;
+export const videoUploadBytes = 10 * 1024 * 1024;
 export const maxGalleryPhotos = 40;
 
 export type Role = "root" | "viewer";
