@@ -75,7 +75,7 @@ function encode(password: string): PasswordHash {
 
 export function initialize() {
   if (rail && (!process.env.RAILWAY_VOLUME_MOUNT_PATH || !existsSync(dataDir))) {
-    throw new Error("Attach a Railway volume before starting MS Journey.");
+    throw new Error("Attach a Railway volume before starting Minsub Journey.");
   }
   encryptionKey(process.env.JOURNEY_ENCRYPTION_KEY);
   mkdirSync(dataDir, { recursive: true });

@@ -11,9 +11,9 @@ type Session = { role: Role; entries: Entry[] };
 type Photo = { src: string; caption: string };
 const fields = ["title_ko", "title_en", "body_ko", "body_en", "url", "website_links", "location", "location_address", "clients_ko", "clients_en", "facts_ko", "facts_en", "revenue_period"] as const;
 const editorGroups = [
-  { ko: "����� ����", en: "Title and description", fields: ["title_ko", "title_en", "body_ko", "body_en"] },
-  { ko: "������Ʈ�� ��ġ", en: "Websites and location", fields: ["url", "website_links", "location", "location_address"] },
-  { ko: "������� ��� ǥ", en: "Clients and summary tables", fields: ["clients_ko", "clients_en", "facts_ko", "facts_en"] },
+  { ko: "제목과 설명", en: "Title and description", fields: ["title_ko", "title_en", "body_ko", "body_en"] },
+  { ko: "웹사이트와 위치", en: "Websites and location", fields: ["url", "website_links", "location", "location_address"] },
+  { ko: "고객사와 요약 표", en: "Clients and summary tables", fields: ["clients_ko", "clients_en", "facts_ko", "facts_en"] },
 ] as const;
 const images = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const attachmentTypes = [...images, "application/pdf"];
@@ -234,7 +234,7 @@ export default function Portfolio({ admin }: { admin: boolean }) {
     if (month && !year) {
       const yearInput = event.currentTarget.elements.namedItem("year");
       if (yearInput instanceof HTMLInputElement) {
-        yearInput.setCustomValidity(ko ? "���� ������ ��� ������ �Է��� �ּ���." : "Enter a year when you select a month.");
+        yearInput.setCustomValidity(ko ? "월을 지정한 경우 연도도 입력해 주세요." : "Enter a year when you select a month.");
         yearInput.reportValidity();
         yearInput.setCustomValidity("");
       }
@@ -296,34 +296,34 @@ export default function Portfolio({ admin }: { admin: boolean }) {
     <form className="entry-editor" key={record?.id ?? "new"} onSubmit={submitEntry}>
       <h2 id={record ? "entry-editor-title" : undefined}>{record ? t.edit : t.add}</h2>
       <fieldset className="editor-section">
-        <legend>{ko ? "������ �з�" : "Timeline date and category"}</legend>
+        <legend>{ko ? "시점과 분류" : "Timeline date and category"}</legend>
         <div className="entry-fields">
-          <label>{ko ? "����" : "Year"}
+          <label>{ko ? "연도" : "Year"}
             <input name="year" inputMode="numeric" maxLength={4} pattern="(?!0000)[0-9]{4}" placeholder="2007" defaultValue={record?.date.slice(0, 4)} />
           </label>
-          <label>{ko ? "��" : "Month"}
+          <label>{ko ? "월" : "Month"}
             <select name="month" defaultValue={record?.date.slice(5, 7) ?? ""}>
-              <option value="">{ko ? "�� ������" : "No month selected"}</option>
+              <option value="">{ko ? "월 미지정" : "No month selected"}</option>
               {Array.from({ length: 12 }, (_, index) => <option key={index} value={String(index + 1).padStart(2, "0")}>
                 {monthFormatter.format(new Date(Date.UTC(2000, index, 1)))}
               </option>)}
             </select>
           </label>
-          <label className="check-field"><input name="ongoing" type="checkbox" defaultChecked={record?.ongoing} />{ko ? "���� ��" : "In progress"}</label>
-          <label className="check-field"><input name="education" type="checkbox" defaultChecked={record?.education} />{ko ? "�з¡��������ڰ�" : "Education and qualifications"}</label>
-          <label>{ko ? "������ �������" : "Profile date of birth"}<input name="birth_date" type="date" defaultValue={record?.birth_date} /></label>
+          <label className="check-field"><input name="ongoing" type="checkbox" defaultChecked={record?.ongoing} />{ko ? "진행 중" : "In progress"}</label>
+          <label className="check-field"><input name="education" type="checkbox" defaultChecked={record?.education} />{ko ? "학력·교육·자격" : "Education and qualifications"}</label>
+          <label>{ko ? "프로필 생년월일" : "Profile date of birth"}<input name="birth_date" type="date" defaultValue={record?.birth_date} /></label>
         </div>
       </fieldset>
       {editorGroups.map(group => <fieldset className="editor-section" key={group.en}>
         <legend>{ko ? group.ko : group.en}</legend>
         <div className="entry-fields">
         {group.fields.map(key => <label key={key}>{
-        key === "clients_ko" ? (ko ? "������ (�ѱ�, �� �ٿ� �ϳ�)" : "Clients (Korean, one per line)") :
-        key === "clients_en" ? (ko ? "������ (����, �� �ٿ� �ϳ�)" : "Clients (English, one per line)") :
-        key === "website_links" ? (ko ? "�߰� ������Ʈ (�� �ٿ� �ϳ�)" : "More websites (one per line)") :
-        key === "facts_ko" ? (ko ? "��� ǥ (�ѱ�: �׸� | ��)" : "Summary table (Korean: label | value)") :
-        key === "facts_en" ? (ko ? "��� ǥ (����: �׸� | ��)" : "Summary table (English: label | value)") :
-        key === "location_address" ? (ko ? "�˾��� ǥ���� ���� �ּ�" : "Address to show in map popup") : t[key]
+        key === "clients_ko" ? (ko ? "고객사 (한글, 한 줄에 하나)" : "Clients (Korean, one per line)") :
+        key === "clients_en" ? (ko ? "고객사 (영문, 한 줄에 하나)" : "Clients (English, one per line)") :
+        key === "website_links" ? (ko ? "추가 웹사이트 (한 줄에 하나)" : "More websites (one per line)") :
+        key === "facts_ko" ? (ko ? "요약 표 (한글: 항목 | 값)" : "Summary table (Korean: label | value)") :
+        key === "facts_en" ? (ko ? "요약 표 (영어: 항목 | 값)" : "Summary table (English: label | value)") :
+        key === "location_address" ? (ko ? "팝업에 표시할 지도 주소" : "Address to show in map popup") : t[key]
       }{
         key.startsWith("body_") || key.startsWith("clients_") || key.startsWith("facts_") || key === "website_links" ?
           <textarea name={key} defaultValue={record?.[key]} maxLength={key === "website_links" ? 3000 : key.startsWith("facts_") ? 2500 : key.startsWith("clients_") ? 2000 : 4000} rows={3} /> :
@@ -332,21 +332,21 @@ export default function Portfolio({ admin }: { admin: boolean }) {
         </div>
       </fieldset>)}
       <fieldset className="editor-section">
-        <legend>{ko ? "����" : "Revenue"}</legend>
+        <legend>{ko ? "매출" : "Revenue"}</legend>
         <div className="entry-fields">
-      <label>{ko ? "���� ���� �Ⱓ" : "Revenue period"}<input name="revenue_period" defaultValue={record?.revenue_period} maxLength={80} /></label>
-      <label>{ko ? "����� (INR)" : "Revenue (INR)"}
+      <label>{ko ? "매출 기준 기간" : "Revenue period"}<input name="revenue_period" defaultValue={record?.revenue_period} maxLength={80} /></label>
+      <label>{ko ? "매출액 (INR)" : "Revenue (INR)"}
         <input name="revenue_inr" inputMode="numeric" pattern="[0-9]{1,15}" defaultValue={record?.revenue_inr} />
       </label>
-      <label className="check-field"><input name="revenue_minimum" type="checkbox" defaultChecked={record?.revenue_minimum} />{ko ? "���� �ݾ� (�̻�)" : "Minimum reported amount"}</label>
+      <label className="check-field"><input name="revenue_minimum" type="checkbox" defaultChecked={record?.revenue_minimum} />{ko ? "하한 금액 (이상)" : "Minimum reported amount"}</label>
         </div>
       </fieldset>
       <fieldset className="editor-section">
-        <legend>{ko ? "���� �� ÷��" : "Photos and attachments"}</legend>
+        <legend>{ko ? "사진 및 첨부" : "Photos and attachments"}</legend>
       <label>{t.photo}<input type="file" name="image" accept={images.join(",")} /></label>
-      <label>{ko ? "�߰� ÷�� (�̹�����PDF)" : "Additional attachments (images and PDFs)"}
+      <label>{ko ? "추가 첨부 (이미지·PDF)" : "Additional attachments (images and PDFs)"}
         <input type="file" name="gallery" accept={attachmentTypes.join(",")} multiple />
-        <small>{ko ? "�� ���� �հ� 5 MB���� �߰��� �� �ֽ��ϴ�." : "Add up to 5 MB total per upload."}</small>
+        <small>{ko ? "한 번에 합계 5 MB까지 추가할 수 있습니다." : "Add up to 5 MB total per upload."}</small>
       </label>
       {record?.photo && <label>{t.removePhoto}<input type="checkbox" name="remove" /></label>}
       </fieldset>
@@ -357,41 +357,41 @@ export default function Portfolio({ admin }: { admin: boolean }) {
 
   return <>
     <header>
-      <Link href="/">MS Journey</Link>
-      <nav aria-label={language === "ko" ? "�� �޴�" : "Main navigation"}>
+      <Link href="/">Minsub Journey</Link>
+      <nav aria-label={language === "ko" ? "주 메뉴" : "Main navigation"}>
         <Link href={admin ? "/" : "/admin"}>{admin ? t.viewer : t.admin}</Link>
-        <button type="button" onClick={toggleLanguage}>{language === "ko" ? "English" : "�ѱ���"}</button>
+        <button type="button" onClick={toggleLanguage}>{language === "ko" ? "English" : "한국어"}</button>
         {session && <button type="button" onClick={signOut} disabled={pending}>{t.logout}</button>}
       </nav>
     </header>
     <main>
       <section className="hero" aria-labelledby="name"><h1 id="name">{t.name}</h1><p className="intro" id="intro">{t.intro}</p>
-        {canView && birthDate && <p className="profile-birth">{ko ? "�������" : "Date of birth"} <time dateTime={birthDate}>{birthDate}</time></p>}
+        {canView && birthDate && <p className="profile-birth">{ko ? "생년월일" : "Date of birth"} <time dateTime={birthDate}>{birthDate}</time></p>}
       </section>
       {session !== undefined && !canView && <form id="login" onSubmit={signIn}>
         <h2>{admin ? t.adminLogin : t.viewerLogin}</h2>
         <label>{t.password}<input name="password" type="password" autoComplete="current-password" required maxLength={256} disabled={Boolean(!admin && lockedUntil)} /></label>
         <button className="primary" disabled={pending || Boolean(!admin && lockedUntil)}>{admin ? t.adminLogin : t.enter}</button>
         {!admin && lockedUntil > 0 && <p className="lock-message" role="status">
-          {ko ? "������ �����ϴ�. �ٽ� �õ��� �� �ִ� �ð� �� " : "Viewing is locked. Try again after "}
+          {ko ? "열람이 잠겼습니다. 다시 시도할 수 있는 시간 · " : "Viewing is locked. Try again after "}
           <time dateTime={new Date(lockedUntil).toISOString()}>{new Date(lockedUntil).toLocaleString(ko ? "ko-KR" : "en-IN")}</time>
         </p>}
       </form>}
-      <p id="notice" role="status">{message === "unavailable" ? (language === "ko" ? "���� ��й�ȣ ������ Ȯ���� �ּ���." : "Check the server password configuration.") : message ? t[message] : ""}</p>
+      <p id="notice" role="status">{message === "unavailable" ? (language === "ko" ? "서버 비밀번호 설정을 확인해 주세요." : "Check the server password configuration.") : message ? t[message] : ""}</p>
       {canEdit && <section>
         <form className="viewer-password" onSubmit={saveViewerPassword}>
-          <h2>{ko ? "���� ��й�ȣ ����" : "Set viewer password"}</h2>
-          <label>{ko ? "�� ���� ��й�ȣ" : "New viewer password"}
+          <h2>{ko ? "열람 비밀번호 설정" : "Set viewer password"}</h2>
+          <label>{ko ? "새 열람 비밀번호" : "New viewer password"}
             <input name="viewerPassword" type="password" autoComplete="new-password" minLength={12} maxLength={256} required />
           </label>
-          <label>{ko ? "�� ��й�ȣ Ȯ��" : "Confirm new password"}
+          <label>{ko ? "새 비밀번호 확인" : "Confirm new password"}
             <input name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={256} required />
           </label>
-          <p>{ko ? "12�� �̻� �Է��ϼ���. �����ϸ� ���� ���� �α����� ����˴ϴ�." : "Use at least 12 characters. Saving signs out current viewers."}</p>
+          <p>{ko ? "12자 이상 입력하세요. 저장하면 기존 열람 로그인은 종료됩니다." : "Use at least 12 characters. Saving signs out current viewers."}</p>
           <button className="primary" disabled={savingPassword}>{t.save}</button>
           {passwordMessage && <p role="status">{passwordMessage === "saved" ?
-            (ko ? "���� ��й�ȣ�� �����߽��ϴ�." : "Viewer password saved.") : passwordMessage === "invalid" ?
-              (ko ? "��й�ȣ�� ���� ��ġ�ϰ� ������ ��й�ȣ�� �ٸ��� Ȯ���ϼ���." : "Enter matching passwords that differ from the administrator password.") : t.error}</p>}
+            (ko ? "열람 비밀번호를 저장했습니다." : "Viewer password saved.") : passwordMessage === "invalid" ?
+              (ko ? "비밀번호가 서로 일치하고 관리자 비밀번호와 다른지 확인하세요." : "Enter matching passwords that differ from the administrator password.") : t.error}</p>}
         </form>
         <button type="button" className="primary" onClick={() => setEditing("new")} disabled={pending}>{t.add}</button>
         {editing === "new" && editorForm}
@@ -411,15 +411,15 @@ export default function Portfolio({ admin }: { admin: boolean }) {
             return [{ label: line.slice(0, divider).trim(), value: line.slice(divider + 1).trim() }];
           });
           if (entry.revenue_inr !== undefined) {
-            const label = ko ? "����" : "Revenue";
+            const label = ko ? "매출" : "Revenue";
             facts.push({
-              label: entry.revenue_period ? label + " �� " + entry.revenue_period : label,
+              label: entry.revenue_period ? label + " · " + entry.revenue_period : label,
               value: (entry.revenue_minimum && !ko ? "At least " : "") +
-                "INR " + inr.format(entry.revenue_inr) + (entry.revenue_minimum && ko ? " �̻�" : ""),
+                "INR " + inr.format(entry.revenue_inr) + (entry.revenue_minimum && ko ? " 이상" : ""),
             });
           }
           const photos = [
-            ...(entry.photo ? [{ src: entry.photo, caption: ko ? "��ǥ ����" : "Featured photo" }] : []),
+            ...(entry.photo ? [{ src: entry.photo, caption: ko ? "대표 사진" : "Featured photo" }] : []),
             ...(entry.gallery ?? []).map(photo => ({ src: photo.src, caption: ko ? photo.caption_ko : photo.caption_en })),
           ];
           const galleryImages = photos.filter(photo => !photo.src.startsWith("data:application/pdf;base64,"));
@@ -428,21 +428,21 @@ export default function Portfolio({ admin }: { admin: boolean }) {
             .map(link => link.trim()).filter(Boolean))];
           return <div key={entry.id}>
             {(!previous || year !== previous.date.slice(0, 4)) &&
-              <h2 className="year">{year || (ko ? "�Ⱓ �̱���" : "Dates not recorded")}</h2>}
+              <h2 className="year">{year || (ko ? "기간 미기재" : "Dates not recorded")}</h2>}
             <article className={["arrival-india-first", "arrival-chennai", "relocation-bengaluru", "india-life-act-four"].includes(entry.id) ? "journey-chapter" : undefined}>
               {month && <time dateTime={month}>{month.length === 4 ? year : formatter.format(new Date(month + "-01T00:00:00Z"))}</time>}
-              {entry.ongoing && <p className="timeline-status">{ko ? "���� ��" : "In progress"}</p>}
+              {entry.ongoing && <p className="timeline-status">{ko ? "진행 중" : "In progress"}</p>}
               <h3>{title}</h3>
               <p>{body}</p>
-              {facts.length > 0 && <table className="entry-facts" aria-label={ko ? "�̷� ���" : "Entry summary"}>
+              {facts.length > 0 && <table className="entry-facts" aria-label={ko ? "이력 요약" : "Entry summary"}>
                 <tbody>{facts.map(({ label, value }, index) =>
-                  <tr key={index} className={/����|revenue/i.test(label) && !/^(�̱���|not reported)$/i.test(value) ? "revenue-row" : undefined}>
+                  <tr key={index} className={/매출|revenue/i.test(label) && !/^(미기재|not reported)$/i.test(value) ? "revenue-row" : undefined}>
                     <th scope="row">{label}</th><td>{value}</td>
                   </tr>
                 )}</tbody>
               </table>}
               {clients && clients.length > 0 && <section className="clients">
-                <h4>{ko ? "�ֿ� ������ ������" : "Selected consulting clients"}</h4>
+                <h4>{ko ? "주요 컨설팅 고객사" : "Selected consulting clients"}</h4>
                 <ul>{clients.map((client, index) => {
                   const logo = entry.client_logos?.find(asset => asset[ko ? "name_ko" : "name_en"] === client);
                   return <li key={index}>
@@ -455,11 +455,11 @@ export default function Portfolio({ admin }: { admin: boolean }) {
                 {photos.map((photo, index) => photo.src.startsWith("data:application/pdf;base64,") ?
                   <button className="media-thumb document-thumb" key={index} type="button"
                     onClick={() => openPdf(photo)}
-                    aria-label={photo.caption ? (ko ? "PDF �̸�����: " : "Preview PDF: ") + photo.caption : (ko ? "PDF �̸�����" : "Preview PDF")}>
+                    aria-label={photo.caption ? (ko ? "PDF 미리보기: " : "Preview PDF: ") + photo.caption : (ko ? "PDF 미리보기" : "Preview PDF")}>
                     <span className="document-thumb-art" aria-hidden="true">PDF</span>
-                    <span>{photo.caption || (ko ? "PDF �̸�����" : "Preview PDF")}</span>
+                    <span>{photo.caption || (ko ? "PDF 미리보기" : "Preview PDF")}</span>
                   </button> : <button className="media-thumb" key={index} type="button"
-                  aria-label={(ko ? "���� ũ�� ����: " : "Enlarge photo: ") + photo.caption}
+                  aria-label={(ko ? "사진 크게 보기: " : "Enlarge photo: ") + photo.caption}
                   onClick={() => {
                     setPhotoViewer({ photos: galleryImages, index: galleryImages.indexOf(photo) });
                     photoDialog.current?.showModal();
@@ -472,12 +472,12 @@ export default function Portfolio({ admin }: { admin: boolean }) {
                   mapDialog.current?.showModal();
                 }}>
                   <span className="map-thumb-art" aria-hidden="true"><i /></span>
-                  <span>{ko ? "��ġ ����" : "View location"}</span>
+                  <span>{ko ? "위치 보기" : "View location"}</span>
                 </button>}
               </div>}
               {(websites.length > 0 || canEdit) && <div className="actions">
                 {websites.map(link => <a className="website-button" key={link} href={link} target="_blank" rel="noopener noreferrer">
-                  {websites.length === 1 ? (ko ? "������Ʈ �湮" : "Visit website") : new URL(link).hostname}
+                  {websites.length === 1 ? (ko ? "웹사이트 방문" : "Visit website") : new URL(link).hostname}
                 </a>)}
                 {canEdit && <>
                   <button type="button" onClick={() => { setMessage(undefined); setEditing(entry); }} disabled={pending}>{t.edit}</button>
@@ -505,13 +505,13 @@ export default function Portfolio({ admin }: { admin: boolean }) {
         onClick={event => { if (event.target === event.currentTarget) photoDialog.current?.close(); }}>
         <div className="map-dialog-panel">
           <div className="map-dialog-header">
-            <h2 id="photo-title" aria-live="polite">{activePhoto?.caption || (ko ? "����" : "Photo")}</h2>
-            <button type="button" onClick={() => photoDialog.current?.close()}>{ko ? "�ݱ�" : "Close"}</button>
+            <h2 id="photo-title" aria-live="polite">{activePhoto?.caption || (ko ? "사진" : "Photo")}</h2>
+            <button type="button" onClick={() => photoDialog.current?.close()}>{ko ? "닫기" : "Close"}</button>
           </div>
           {activePhoto && <div className={canBrowsePhotos ? "photo-navigation" : undefined}>
-            {canBrowsePhotos && <button type="button" aria-label={ko ? "���� ����" : "Previous photo"} onClick={() => movePhoto(-1)}>?</button>}
+            {canBrowsePhotos && <button type="button" aria-label={ko ? "이전 사진" : "Previous photo"} onClick={() => movePhoto(-1)}>‹</button>}
             <img src={activePhoto.src} alt={activePhoto.caption} referrerPolicy="no-referrer" />
-            {canBrowsePhotos && <button type="button" aria-label={ko ? "���� ����" : "Next photo"} onClick={() => movePhoto(1)}>?</button>}
+            {canBrowsePhotos && <button type="button" aria-label={ko ? "다음 사진" : "Next photo"} onClick={() => movePhoto(1)}>›</button>}
           </div>}
         </div>
       </dialog>
@@ -520,14 +520,14 @@ export default function Portfolio({ admin }: { admin: boolean }) {
         onClick={event => { if (event.target === event.currentTarget) pdfDialog.current?.close(); }}>
         <div className="map-dialog-panel">
           <div className="map-dialog-header">
-            <h2 id="pdf-title">{pdf?.caption || (ko ? "PDF �̸�����" : "Preview PDF")}</h2>
-            <button type="button" onClick={() => pdfDialog.current?.close()}>{ko ? "�ݱ�" : "Close"}</button>
+            <h2 id="pdf-title">{pdf?.caption || (ko ? "PDF 미리보기" : "Preview PDF")}</h2>
+            <button type="button" onClick={() => pdfDialog.current?.close()}>{ko ? "닫기" : "Close"}</button>
           </div>
           {pdf && <>
             <iframe src={pdf.url} title={pdf.caption} />
             <div className="actions">
-              <a className="website-button" href={pdf.url} target="_blank" rel="noopener noreferrer">{ko ? "�� �ǿ��� ����" : "Open in new tab"}</a>{" "}
-              <a className="website-button" href={pdf.url} download={pdf.caption + ".pdf"}>{ko ? "�ٿ�ε�" : "Download"}</a>
+              <a className="website-button" href={pdf.url} target="_blank" rel="noopener noreferrer">{ko ? "새 탭에서 열기" : "Open in new tab"}</a>{" "}
+              <a className="website-button" href={pdf.url} download={pdf.caption + ".pdf"}>{ko ? "다운로드" : "Download"}</a>
             </div>
           </>}
         </div>
@@ -536,13 +536,13 @@ export default function Portfolio({ admin }: { admin: boolean }) {
         onClick={event => { if (event.target === event.currentTarget) mapDialog.current?.close(); }}>
         <div className="map-dialog-panel">
           <div className="map-dialog-header">
-            <h2 id="map-title">{ko ? "��ġ ����" : "View location"}</h2>
-            <button type="button" onClick={() => mapDialog.current?.close()}>{ko ? "�ݱ�" : "Close"}</button>
+            <h2 id="map-title">{ko ? "위치 보기" : "View location"}</h2>
+            <button type="button" onClick={() => mapDialog.current?.close()}>{ko ? "닫기" : "Close"}</button>
           </div>
           {location && <>
             <p>{location.address || location.link}</p>
-            {preview && <iframe src={preview} title={ko ? "��ġ ����" : "Location map"} referrerPolicy="no-referrer" />}
-            <a className="map-link" href={mapUrl(location.link)}>{ko ? "���۸����� ����" : "Open in Google Maps"}</a>
+            {preview && <iframe src={preview} title={ko ? "위치 지도" : "Location map"} referrerPolicy="no-referrer" />}
+            <a className="map-link" href={mapUrl(location.link)}>{ko ? "구글맵으로 보기" : "Open in Google Maps"}</a>
           </>}
         </div>
       </dialog>

@@ -6,7 +6,7 @@ import "@fontsource/noto-sans-kr/400.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "MS Journey �� Minsub Lee",
+  title: "Minsub Journey · Minsub Lee",
   robots: { index: false, follow: false },
 };
 
