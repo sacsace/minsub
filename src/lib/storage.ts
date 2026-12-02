@@ -12,10 +12,8 @@ export const secureCookies = rail || process.env.JOURNEY_HTTPS === "1";
 export const sessionAge = 8 * 60 * 60;
 const authState = globalThis as typeof globalThis & {
   journeySessions?: Map<string, { role: Role; expires: number }>;
-  journeyAttempts?: Map<string, { count: number; expires: number }>;
 };
 const sessions = authState.journeySessions ??= new Map();
-const attempts = authState.journeyAttempts ??= new Map();
 
 function readJson<T>(name: string): T {
   return JSON.parse(readFileSync(join(dataDir, name), "utf8").replace(/^\uFEFF/, "")) as T;
@@ -95,31 +93,31 @@ function prune<T extends { expires: number }>(records: Map<string, T>, now: numb
   }
 }
 
-const viewerWindow = 24 * 60 * 60 * 1000;
-const viewerAttemptsFile = "viewer-attempts.json";
-type ViewerAttempt = { count: number; expires: number };
+const lockWindow = 24 * 60 * 60 * 1000;
+const loginAttemptsFile = "viewer-attempts.json";
+type LoginAttempt = { count: number; expires: number };
 
-function viewerAttempts(now: number) {
-  const entries = existsSync(join(dataDir, viewerAttemptsFile))
-    ? readJson<Record<string, ViewerAttempt>>(viewerAttemptsFile)
+function loginAttempts(now: number) {
+  const entries = existsSync(join(dataDir, loginAttemptsFile))
+    ? readJson<Record<string, LoginAttempt>>(loginAttemptsFile)
     : {};
   return new Map(Object.entries(entries).filter(([, attempt]) => attempt.expires > now));
 }
 
-function viewerKey(ip: string) {
+function loginKey(role: Role, ip: string) {
   return createHmac("sha256", encryptionKey(process.env.JOURNEY_ENCRYPTION_KEY))
-    .update("viewer-lock:" + ip).digest("hex");
+    .update(role + "-lock:" + ip).digest("hex");
 }
 
-export function viewerRetryAfter(ip: string) {
-  if (!existsSync(join(dataDir, viewerAttemptsFile))) return 0;
+export function loginRetryAfter(role: Role, ip: string) {
+  if (!existsSync(join(dataDir, loginAttemptsFile))) return 0;
   const now = Date.now();
-  const attempt = viewerAttempts(now).get(viewerKey(ip));
+  const attempt = loginAttempts(now).get(loginKey(role, ip));
   return attempt && attempt.count >= 3 ? Math.ceil((attempt.expires - now) / 1000) : 0;
 }
 
-function saveViewerAttempts(records: Map<string, ViewerAttempt>) {
-  writeAtomic(viewerAttemptsFile, JSON.stringify(Object.fromEntries(records)));
+function saveLoginAttempts(records: Map<string, LoginAttempt>) {
+  writeAtomic(loginAttemptsFile, JSON.stringify(Object.fromEntries(records)));
 }
 
 export function setViewerPassword(password: string) {
@@ -136,31 +134,22 @@ export function setViewerPassword(password: string) {
 
 export function login(role: Role, password: string, ip: string) {
   const now = Date.now();
-  const viewerId = role === "viewer" ? viewerKey(ip) : null;
-  const records = viewerId ? viewerAttempts(now) : null;
-  const attempt = viewerId && records ? records.get(viewerId) : undefined;
+  const id = loginKey(role, ip);
+  const records = loginAttempts(now);
+  const attempt = records.get(id);
   if (attempt && attempt.count >= 3) {
     return { status: 429, retryAfter: Math.ceil((attempt.expires - now) / 1000) } as const;
-  }
-  if (role === "root") {
-    prune(attempts, now);
-    const entry = attempts.get(ip) ?? { count: 0, expires: now + 300_000 };
-    if (entry.count >= 10) return { status: 429, retryAfter: 0 } as const;
-    entry.count++;
-    attempts.set(ip, entry);
   }
 
   const [salt, expected] = readJson<Access>("access.json")[role];
   if (!timingSafeEqual(hash(password, salt), Buffer.from(expected, "hex"))) {
-    if (viewerId && records) {
-      const count = (attempt?.count ?? 0) + 1;
-      records.set(viewerId, { count, expires: now + viewerWindow });
-      saveViewerAttempts(records);
-      if (count >= 3) return { status: 429, retryAfter: viewerWindow / 1000 } as const;
-    }
+    const count = (attempt?.count ?? 0) + 1;
+    records.set(id, { count, expires: now + lockWindow });
+    saveLoginAttempts(records);
+    if (count >= 3) return { status: 429, retryAfter: lockWindow / 1000 } as const;
     return { status: 401 } as const;
   }
-  if (viewerId && records?.delete(viewerId)) saveViewerAttempts(records);
+  if (records.delete(id)) saveLoginAttempts(records);
   prune(sessions, now);
   const token = randomBytes(32).toString("hex");
   sessions.set(token, { role, expires: now + sessionAge * 1000 });

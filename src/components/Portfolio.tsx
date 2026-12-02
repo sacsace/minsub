@@ -137,7 +137,7 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
       if (error instanceof ApiError && error.retryAfter) {
         setLockedUntil(Date.now() + error.retryAfter * 1000);
       } else if (!(error instanceof ApiError && error.status === 401)) {
-        setMessage("error");
+        setMessage(error instanceof ApiError && error.status === 503 ? "unavailable" : "error");
       }
     });
     return () => { active = false; };
@@ -159,7 +159,7 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending || (!admin && lockedUntil)) return;
+    if (pending || (lockedUntil)) return;
     const form = event.currentTarget;
     const password = new FormData(form).get("password");
     setPending(true);
@@ -171,7 +171,7 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
     } catch (error) {
       form.reset();
       const status = error instanceof ApiError ? error.status : 0;
-      if (!admin && error instanceof ApiError && error.retryAfter) {
+      if (error instanceof ApiError && error.retryAfter) {
         setLockedUntil(Date.now() + error.retryAfter * 1000);
       } else {
         setMessage(status === 429 ? "limit" : status === 401 ? "invalid" : status === 503 ? "unavailable" : "error");
@@ -373,10 +373,10 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
       </section>
       {session !== undefined && !canView && <form id="login" onSubmit={signIn}>
         <h2>{admin ? t.adminLogin : t.viewerLogin}</h2>
-        <label>{t.password}<input name="password" type="password" autoComplete="current-password" required maxLength={256} disabled={Boolean(!admin && lockedUntil)} /></label>
-        <button className="primary" disabled={pending || Boolean(!admin && lockedUntil)}>{admin ? t.adminLogin : t.enter}</button>
-        {!admin && lockedUntil > 0 && <p className="lock-message" role="status">
-          {ko ? "열람이 잠겼습니다. 다시 시도할 수 있는 시간 · " : "Viewing is locked. Try again after "}
+        <label>{t.password}<input name="password" type="password" autoComplete="current-password" required maxLength={256} disabled={Boolean(lockedUntil)} /></label>
+        <button className="primary" disabled={pending || Boolean(lockedUntil)}>{admin ? t.adminLogin : t.enter}</button>
+        {lockedUntil > 0 && <p className="lock-message" role="status">
+          {ko ? "로그인이 잠겼습니다. 다시 시도할 수 있는 시간 " : "Sign-in is locked. Try again after "}
           <time dateTime={new Date(lockedUntil).toISOString()}>{new Date(lockedUntil).toLocaleString(ko ? "ko-KR" : "en-IN")}</time>
         </p>}
       </form>}

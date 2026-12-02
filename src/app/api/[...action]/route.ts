@@ -1,6 +1,6 @@
 import { isIP } from "node:net";
 import { NextRequest, NextResponse } from "next/server";
-import { currentRole, getEntries, initialize, login, logout, rail, secureCookies, sessionAge, setViewerPassword, updateEntry, viewerRetryAfter } from "@/lib/storage";
+import { currentRole, getEntries, initialize, login, logout, rail, secureCookies, sessionAge, setViewerPassword, updateEntry, loginRetryAfter } from "@/lib/storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,10 +21,9 @@ export function GET(request: NextRequest) {
   if (request.nextUrl.pathname !== "/api/timeline") return result(404);
   const role = currentRole(request.cookies.get("journey")?.value ?? "");
   if (role) return result(200, { role, entries: getEntries() });
-  if (request.nextUrl.searchParams.get("viewer") === "1") {
-    const retryAfter = viewerRetryAfter(clientIp(request));
-    if (retryAfter) return locked(retryAfter);
-  }
+  const loginRole = request.nextUrl.searchParams.get("viewer") === "1" ? "viewer" : "root";
+  const retryAfter = loginRetryAfter(loginRole, clientIp(request));
+  if (retryAfter) return locked(retryAfter);
   return result(401);
 }
 
