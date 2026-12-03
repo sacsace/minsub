@@ -13,4 +13,6 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/.next ./.next
 COPY --from=build /app/next.config.mjs /app/package.json ./
 COPY scripts ./scripts
+COPY src/lib/encryption.mjs ./src/lib/encryption.mjs
+COPY timeline-release/ ./timeline-release/
 CMD ["npm", "start"]
