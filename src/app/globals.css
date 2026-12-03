@@ -156,7 +156,10 @@ article .media-thumb img, .map-thumb-art { display: block; width: 100%; height: 
 .map-thumb-art i { width: 22px; height: 22px; transform: rotate(-45deg); border-radius: 50% 50% 50% 0; border: 7px solid #235e4d; background: #fff; box-shadow: 0 2px 5px #183e3940; }
 .photo-dialog { width: min(calc(100% - 32px), 1000px); }
 .pdf-dialog { width: min(calc(100% - 24px), 1100px); }
-.pdf-dialog iframe { height: clamp(220px, 68dvh, 960px); }
+.pdf-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.pdf-controls button { min-height: 44px; min-width: 44px; }
+.pdf-viewport { max-height: 58dvh; overflow: auto; border-radius: 8px; }
+.pdf-viewport canvas { max-width: none; background: white; }
 .photo-dialog img { display: block; width: 100%; max-height: 75vh; object-fit: contain; }
 .photo-navigation { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: clamp(4px, 1vw, 12px); }
 .photo-navigation button { min-width: 44px; min-height: 44px; padding: 0; font-size: 1.75rem; line-height: 1; }

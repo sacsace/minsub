@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import PdfPreview from "./PdfPreview";
 import { labels } from "@/lib/labels";
 import { maxGalleryPhotos, standardUploadBytes, videoUploadBytes, type Entry, type Role } from "@/lib/types";
 
@@ -93,7 +94,7 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
   const pdfDialog = useRef<HTMLDialogElement>(null);
   const videoDialog = useRef<HTMLDialogElement>(null);
   const [video, setVideo] = useState<Photo | null>(null);
-  const [pdf, setPdf] = useState<{ url: string; caption: string } | null>(null);
+  const [pdf, setPdf] = useState<{ url: string; caption: string; bytes: Uint8Array<ArrayBuffer> } | null>(null);
   const [photoViewer, setPhotoViewer] = useState<{ photos: Photo[]; index: number } | null>(null);
   const activePhoto = photoViewer?.photos[photoViewer.index];
   const canBrowsePhotos = (photoViewer?.photos.length ?? 0) > 1;
@@ -123,7 +124,7 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
     if (!dialog || dialog.open) return;
     const bytes = Uint8Array.from(atob(document.src.split(",", 2)[1]), character => character.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-    setPdf({ url, caption: document.caption || "PDF" });
+    setPdf({ url, bytes, caption: document.caption || "PDF" });
     dialog.showModal();
   }
 
@@ -651,7 +652,7 @@ export default function Portfolio({ admin, initialLanguage }: { admin: boolean; 
             <button type="button" onClick={() => pdfDialog.current?.close()}>{ko ? "닫기" : "Close"}</button>
           </div>
           {pdf && <>
-            <iframe src={pdf.url} title={pdf.caption} />
+            <PdfPreview key={pdf.url} bytes={pdf.bytes} ko={ko} />
             <div className="actions">
               <a className="website-button" href={pdf.url} target="_blank" rel="noopener noreferrer">{ko ? "새 탭에서 열기" : "Open in new tab"}</a>{" "}
               <a className="website-button" href={pdf.url} download={pdf.caption + ".pdf"}>{ko ? "다운로드" : "Download"}</a>
